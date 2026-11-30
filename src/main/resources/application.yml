@@ -2,6 +2,12 @@ spring:
   profiles:
     active: local
 
+# 렌더 512MB 에서 요청이 몰려도 스레드가 메모리를 넘기지 않게 상한 (M-045, 기본 200)
+server:
+  tomcat:
+    threads:
+      max: 30
+
 # 리워드/환전 기능 (기본 비활성화 -- 운영 무영향)
 changeup:
   reward:

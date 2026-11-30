@@ -25,4 +25,6 @@ RUN ./gradlew build -x test --no-daemon --no-build-cache
 FROM openjdk:17.0.2-jdk-slim
 WORKDIR /app
 COPY --from=builder /app/build/libs/*.jar app.jar
+# 렌더 인스턴스 512MB 에 맞춘 메모리 상한 (M-045 · 위키 ci-deploy-pipeline). 렌더 Environment 값이 있으면 그 값이 우선한다
+ENV JAVA_TOOL_OPTIONS="-Xmx160m -Xss512k -XX:MaxDirectMemorySize=48m -XX:ReservedCodeCacheSize=64m -XX:+UseSerialGC -XX:TieredStopAtLevel=1"
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]
