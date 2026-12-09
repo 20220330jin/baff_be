@@ -6,6 +6,7 @@ import com.sa.baff.util.FastingMode;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.lang.reflect.Field;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -107,6 +108,17 @@ class FastingStreakPolicyTest {
         assertThat(FastingEndPolicy.achievedOn(List.of(achievedEndingOn(TODAY.minusDays(1), 23)), TODAY)).isFalse();
         assertThat(FastingEndPolicy.achievedOn(List.of(missedEndingOn(TODAY, 9)), TODAY)).isFalse();
         assertThat(FastingEndPolicy.achievedOn(List.of(unknown), TODAY)).isFalse();
+    }
+
+    @Test
+    @DisplayName("식사 시각을 어제로 골라 오늘 종료 처리한 달성 기록도 오늘 달성으로 본다 — 결과 화면 보너스가 막히지 않게")
+    void achievedOn_recoveredTodayWithYesterdayEndTime() throws Exception {
+        FastingRecord recovered = achievedEndingOn(TODAY.minusDays(1), 22);
+        Field mod = recovered.getClass().getSuperclass().getDeclaredField("modDateTime");
+        mod.setAccessible(true);
+        mod.set(recovered, TODAY.atTime(7, 0));
+
+        assertThat(FastingEndPolicy.achievedOn(List.of(recovered), TODAY)).isTrue();
     }
 
     private FastingRecord achievedEndingOn(LocalDate day, int hour) {

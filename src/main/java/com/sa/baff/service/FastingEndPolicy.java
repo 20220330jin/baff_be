@@ -63,11 +63,15 @@ public final class FastingEndPolicy {
         return countsInStats(r) && Boolean.TRUE.equals(r.getCompleted());
     }
 
-    /** 그날(종료 시각의 날짜) 목표를 달성한 기록이 있는가 — 단식 광고 보너스 지급 조건 (M-048) */
+    /**
+     * 그날 목표를 달성한 기록이 있는가 — 단식 광고 보너스 지급 조건 (M-048).
+     * 종료 시각이 그날이거나, 그날 종료 처리한 기록(식사 시각을 전날로 골라 복구한 경우 · 마지막 수정 시각)도 든다.
+     */
     public static boolean achievedOn(Collection<FastingRecord> records, LocalDate day) {
         return records.stream()
                 .filter(FastingEndPolicy::isAchieved)
-                .anyMatch(r -> r.getEndTime().toLocalDate().equals(day));
+                .anyMatch(r -> r.getEndTime().toLocalDate().equals(day)
+                        || (r.getModDateTime() != null && r.getModDateTime().toLocalDate().equals(day)));
     }
 
     /**
