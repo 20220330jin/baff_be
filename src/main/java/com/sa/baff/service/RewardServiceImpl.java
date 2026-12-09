@@ -34,6 +34,7 @@ public class RewardServiceImpl implements RewardService {
     private final UserRewardWeeklyRepository userRewardWeeklyRepository;
     private final AdWatchEventRepository adWatchEventRepository;
     private final TossPromotionApiClient tossPromotionApiClient;
+    private final FastingRecordRepository fastingRecordRepository;
 
     private final Random random = new Random();
 
@@ -192,11 +193,16 @@ public class RewardServiceImpl implements RewardService {
         return earnedGrams;
     }
 
-    /** 간헐적 단식 완료 결과 페이지 광고 보너스 (또받기). */
+    /** 간헐적 단식 완료 결과 페이지 광고 보너스 (또받기) — 오늘 달성한 단식이 있을 때만 (M-048). */
     @Override
     public RewardDto.rewardResponse grantFastingAdBonus(String socialId) {
         UserB user = findUser(socialId);
         Long userId = user.getId();
+
+        List<FastingRecord> fastingRecords = fastingRecordRepository.findByUserAndDelYnOrderByStartTimeDesc(user, 'N');
+        if (!FastingEndPolicy.achievedOn(fastingRecords, DateTimeUtils.now().toLocalDate())) {
+            throw new IllegalStateException("오늘 단식 목표를 달성하면 보너스를 받을 수 있어요.");
+        }
 
         checkDailyLimit(userId, RewardType.FASTING_AD_BONUS);
 

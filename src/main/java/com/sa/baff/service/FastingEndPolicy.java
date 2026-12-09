@@ -4,7 +4,11 @@ import com.sa.baff.domain.FastingRecord;
 import com.sa.baff.util.FastingEndStatus;
 
 import java.time.Duration;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * 간헐적 단식 종료 판정 규칙 (M-043 · spec specs/2026-11-17-fasting-end-recovery-design.md).
@@ -52,6 +56,40 @@ public final class FastingEndPolicy {
     public static boolean countsInStats(FastingRecord r) {
         return r.getEndTime() != null
                 && (r.getEndStatus() == null || r.getEndStatus() == FastingEndStatus.CONFIRMED);
+    }
+
+    /** 확인된 종료이면서 목표를 달성한 기록 */
+    private static boolean isAchieved(FastingRecord r) {
+        return countsInStats(r) && Boolean.TRUE.equals(r.getCompleted());
+    }
+
+    /**
+     * 그날 목표를 달성한 기록이 있는가 — 단식 광고 보너스 지급 조건 (M-048).
+     * 종료 시각이 그날이거나, 그날 종료 처리한 기록(식사 시각을 전날로 골라 복구한 경우 · 마지막 수정 시각)도 든다.
+     */
+    public static boolean achievedOn(Collection<FastingRecord> records, LocalDate day) {
+        return records.stream()
+                .filter(FastingEndPolicy::isAchieved)
+                .anyMatch(r -> r.getEndTime().toLocalDate().equals(day)
+                        || (r.getModDateTime() != null && r.getModDateTime().toLocalDate().equals(day)));
+    }
+
+    /**
+     * 연속 달성 일수 (M-048) — 목표를 달성한 날이 오늘(아직이면 어제)부터 며칠 이어졌나.
+     * 하루 여러 번 달성해도 1일 · 미달 기록은 끊지 않는다 · 확인 안 된 종료는 세지 않는다.
+     */
+    public static int dayStreak(Collection<FastingRecord> records, LocalDate today) {
+        Set<LocalDate> achievedDays = records.stream()
+                .filter(FastingEndPolicy::isAchieved)
+                .map(r -> r.getEndTime().toLocalDate())
+                .collect(Collectors.toSet());
+        LocalDate day = achievedDays.contains(today) ? today : today.minusDays(1);
+        int streak = 0;
+        while (achievedDays.contains(day)) {
+            streak++;
+            day = day.minusDays(1);
+        }
+        return streak;
     }
 
     /** 화면 · 응답에 내려줄 상태 — 종료 시각이 있고 상태가 비어 있으면 CONFIRMED */
