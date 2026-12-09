@@ -213,15 +213,8 @@ public class FastingRecordServiceImpl implements FastingRecordService {
                 .filter(r -> r.getActualMinutes() != null)
                 .mapToInt(FastingRecord::getActualMinutes).sum();
 
-        // 연속 달성 일수 계산
-        int streak = 0;
-        for (FastingRecord r : completed) {
-            if (Boolean.TRUE.equals(r.getCompleted())) {
-                streak++;
-            } else {
-                break;
-            }
-        }
+        // 연속 달성 일수 — 달성한 날이 며칠 이어졌나 (M-048)
+        int streak = FastingEndPolicy.dayStreak(completed, DateTimeUtils.now().toLocalDate());
 
         data.setRecords(responseList);
         data.setTotalRecords((int) (activeCount + completed.size()));

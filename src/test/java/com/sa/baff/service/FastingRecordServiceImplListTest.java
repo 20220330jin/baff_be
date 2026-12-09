@@ -7,6 +7,7 @@ import com.sa.baff.repository.AiAnalysisRepository;
 import com.sa.baff.repository.AiFeatureConfigRepository;
 import com.sa.baff.repository.FastingRecordRepository;
 import com.sa.baff.service.account.AccountLinkedUserResolver;
+import com.sa.baff.util.DateTimeUtils;
 import com.sa.baff.util.FastingEndStatus;
 import com.sa.baff.util.FastingMode;
 import org.junit.jupiter.api.BeforeEach;
@@ -70,7 +71,7 @@ class FastingRecordServiceImplListTest {
         assertThat(data.getCompletedRecords()).isEqualTo(1);
         assertThat(data.getTotalFastingMinutes()).isEqualTo(1800);
         assertThat(data.getAverageFastingMinutes()).isEqualTo(900.0);
-        assertThat(data.getCurrentStreak()).isEqualTo(1);       // 20h 달성 → 10h 미달에서 끊김 (319h 는 건너뜀)
+        assertThat(data.getCurrentStreak()).isZero();           // 마지막 달성이 한 달 전 — 날짜 기준이라 끊김 (M-048)
         assertThat(data.getRecords()).hasSize(5);
         assertThat(data.getRecords()).extracting(FastingRecordDto.FastingRecordResponse::getEndStatus)
                 .containsExactly(null, FastingEndStatus.UNKNOWN, FastingEndStatus.CONFIRMED,
@@ -78,14 +79,16 @@ class FastingRecordServiceImplListTest {
     }
 
     @Test
-    @DisplayName("연속 달성은 확인 필요 기록을 건너뛰고 센다")
-    void streak_skipsExcluded() throws Exception {
-        FastingRecord a = rec(T0.plusDays(3), T0.plusDays(3).plusHours(17), 1020, true, FastingEndStatus.CONFIRMED);
-        FastingRecord b = rec(T0.plusDays(2), T0.plusDays(2).plusHours(100), 6000, true, FastingEndStatus.NEEDS_CHECK);
-        FastingRecord c = rec(T0, T0.plusHours(16), 960, true, FastingEndStatus.CONFIRMED);
-        when(fastingRecordRepository.findByUserAndDelYnOrderByStartTimeDesc(user, 'N')).thenReturn(List.of(a, b, c));
+    @DisplayName("연속 달성은 달성한 날 수 — 확인 필요 기록은 세지 않는다 (M-048)")
+    void streak_countsAchievedDays() throws Exception {
+        LocalDateTime today = DateTimeUtils.now().toLocalDate().atTime(0, 30);
+        FastingRecord a = rec(today.minusHours(17), today, 1020, true, FastingEndStatus.CONFIRMED);
+        FastingRecord b = rec(today.minusDays(1).minusHours(40), today.minusDays(1), 2400, true, FastingEndStatus.NEEDS_CHECK);
+        FastingRecord c = rec(today.minusDays(1).minusHours(16), today.minusDays(1), 960, true, FastingEndStatus.CONFIRMED);
+        FastingRecord d = rec(today.minusDays(2).minusHours(16), today.minusDays(2), 960, true, null);
+        when(fastingRecordRepository.findByUserAndDelYnOrderByStartTimeDesc(user, 'N')).thenReturn(List.of(a, b, c, d));
 
-        assertThat(service.getFastingList(SOCIAL_ID).getCurrentStreak()).isEqualTo(2);
+        assertThat(service.getFastingList(SOCIAL_ID).getCurrentStreak()).isEqualTo(3);
     }
 
     private FastingRecord rec(LocalDateTime start, LocalDateTime end, Integer minutes, boolean completed,
