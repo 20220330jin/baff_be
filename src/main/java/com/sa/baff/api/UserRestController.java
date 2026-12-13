@@ -32,6 +32,11 @@ public class UserRestController {
     private final UserService userService;
     private final R2Service r2Service;
 
+    /** Render 무료 플랜 잠들기 방지용 외부 핑(cron-job.org) — 비로그인 허용 (M-049 · S6-21) */
+    @GetMapping("/cron")
+    public void cron() {
+    }
+
     /**
      * 현재 로그인된 사용자의 정보를 조회하는 API입니다.
      * 프론트엔드에서는 이 API를 호출하여 사용자의 로그인 상태를 확인합니다.

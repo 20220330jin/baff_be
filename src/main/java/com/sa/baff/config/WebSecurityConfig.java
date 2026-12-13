@@ -56,6 +56,7 @@ public class WebSecurityConfig {
               "/api/ad/reward-ad-config",
               "/api/self-banners/**",
               "/api/user/me",
+              "/api/user/cron",
       };
 
       @Bean

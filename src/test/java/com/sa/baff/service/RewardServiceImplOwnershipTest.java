@@ -89,9 +89,9 @@ class RewardServiceImplOwnershipTest {
     }
 
     @Test
-    @DisplayName("오늘 기록이 아니면 보상하지 않는다")
+    @DisplayName("이틀 전 이전 기록이면 보상하지 않는다 (자정 경계용 어제까지만 허용)")
     void weightRewardRejectsPastWeight() {
-        Weight w = weightOf(USER_ID, 1);
+        Weight w = weightOf(USER_ID, 2);
         when(weightRepository.findById(WEIGHT_ID)).thenReturn(Optional.of(w));
 
         assertThatThrownBy(() -> rewardService.grantWeightReward(SOCIAL_ID, WEIGHT_ID))
@@ -141,6 +141,19 @@ class RewardServiceImplOwnershipTest {
         when(userRewardDailyRepository.save(any(UserRewardDaily.class))).thenAnswer(inv -> inv.getArgument(0));
 
         rewardService.grantWeightReward(SOCIAL_ID, WEIGHT_ID);
+
+        verify(rewardHistoryRepository, atLeastOnce()).save(any(RewardHistory.class));
+    }
+
+    @Test
+    @DisplayName("자정 직후 보상을 위해 어제 본인 기록은 허용한다")
+    void weightAdBonusAllowsYesterdayWeight() {
+        Weight w = weightOf(USER_ID, 1);
+        when(weightRepository.findById(WEIGHT_ID)).thenReturn(Optional.of(w));
+        when(pieceRepository.findByUser(user)).thenReturn(Optional.of(new Piece(user)));
+        when(userRewardDailyRepository.save(any(UserRewardDaily.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        rewardService.grantWeightAdBonus(SOCIAL_ID, WEIGHT_ID);
 
         verify(rewardHistoryRepository, atLeastOnce()).save(any(RewardHistory.class));
     }

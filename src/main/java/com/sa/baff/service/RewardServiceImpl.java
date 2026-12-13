@@ -502,9 +502,11 @@ public class RewardServiceImpl implements RewardService {
                 .filter(w -> w.getDelYn() != null && w.getDelYn() == 'N')
                 .filter(w -> w.getUser() != null && userId.equals(w.getUser().getId()))
                 .orElseThrow(() -> new EntityNotFoundException("체중 기록을 찾을 수 없어요."));
+        // 자정 직전 기록 → 자정 직후 보상(결과 화면 광고 보너스)을 위해 어제 기록까지 허용
         LocalDate today = DateTimeUtils.now().toLocalDate();
-        if (weight.getRecordDate() == null || !today.equals(weight.getRecordDate().toLocalDate())) {
-            throw new IllegalStateException("오늘 체중 기록에만 리워드를 받을 수 있어요.");
+        LocalDate recordDay = weight.getRecordDate() == null ? null : weight.getRecordDate().toLocalDate();
+        if (recordDay == null || recordDay.isBefore(today.minusDays(1)) || recordDay.isAfter(today)) {
+            throw new IllegalStateException("최근 체중 기록에만 리워드를 받을 수 있어요.");
         }
     }
 
