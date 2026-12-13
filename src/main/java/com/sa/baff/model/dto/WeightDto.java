@@ -90,6 +90,10 @@ public class WeightDto {
     @Setter
     public static class recordWeightResponse {
         private Long id;
+        /** M-050 — 저장과 함께 처리한 그램 지급 결과: GRANTED · ALREADY · NONE(어제 보충) · FAILED */
+        private String rewardStatus;
+        private Integer earnedGrams;
+        private String rewardMessage;
 
         public recordWeightResponse(Long id) {
             this.id = id;
