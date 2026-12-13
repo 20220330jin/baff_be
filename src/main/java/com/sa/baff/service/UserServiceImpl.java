@@ -78,8 +78,15 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
-    public UserBDto.getUserInfo getUserInfoForProfile(Long userId) {
-        return userRepository.getUserInfoForProfile(userId);
+    public UserBDto.getUserInfo getUserInfoForProfile(Long userId, String socialId) {
+        UserBDto.getUserInfo info = userRepository.getUserInfoForProfile(userId);
+        if (info == null) {
+            return null;
+        }
+        Long viewerId = accountLinkedUserResolver.resolveActiveUserBySocialId(socialId)
+                .map(UserB::getId)
+                .orElse(null);
+        return userId.equals(viewerId) ? info : info.withoutEmail();
     }
 
     @Override

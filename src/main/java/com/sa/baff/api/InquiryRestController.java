@@ -37,8 +37,4 @@ public class InquiryRestController {
         return inquiryService.getInquiryDetail(inquiryId, socialId);
     }
 
-    @GetMapping("/admin/getInquiryList")
-    public List<InquiryDto.getAdminInquiryList> getAdminInquiryList(@ModelAttribute InquiryVO.getInquiryListParam param) {
-        return inquiryService.getAdminInquiryList(param);
-    }
 }

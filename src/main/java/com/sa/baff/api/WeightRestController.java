@@ -47,12 +47,6 @@ public class WeightRestController {
         return weightService.getBattleWeightHistory(getBattleWeightHistoryParam);
     }
 
-    @GetMapping("/testWeightList")
-    public List<WeightDto.testWeight> test () {
-        List<WeightDto.testWeight> tmp = weightService.test();
-        return tmp;
-    }
-
     @GetMapping("/getWeightDataForDashboard")
     public WeightDto.getWeightDataForDashboard getWeightDataForDashboard() {
         return weightService.getWeightDataForDashboard();

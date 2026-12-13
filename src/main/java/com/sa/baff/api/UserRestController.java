@@ -32,11 +32,6 @@ public class UserRestController {
     private final UserService userService;
     private final R2Service r2Service;
 
-    @GetMapping("/cron")
-    public void cron() {
-        
-    }
-
     /**
      * 현재 로그인된 사용자의 정보를 조회하는 API입니다.
      * 프론트엔드에서는 이 API를 호출하여 사용자의 로그인 상태를 확인합니다.
@@ -59,17 +54,10 @@ public class UserRestController {
         return ResponseEntity.ok(userInfo);
     }
 
-    /**
-     * 어드민 대시보드 유저리스트 조회 api
-     */
-    @GetMapping("/getUserList")
-    public List<UserBDto.getUserList> getUserList() {
-        return userService.getUserList();
-    }
 
     @GetMapping("/getUserInfo/{userId}")
-    public UserBDto.getUserInfo getUserInfo(@PathVariable Long userId) {
-        return userService.getUserInfoForProfile(userId);
+    public UserBDto.getUserInfo getUserInfo(@PathVariable Long userId, @AuthenticationPrincipal String socialId) {
+        return userService.getUserInfoForProfile(userId, socialId);
     }
 
     /**
