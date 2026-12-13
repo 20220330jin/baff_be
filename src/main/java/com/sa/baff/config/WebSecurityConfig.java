@@ -7,6 +7,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Configurable;
 import org.springframework.context.annotation.Bean;
+import org.springframework.http.HttpMethod;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -34,6 +35,29 @@ public class WebSecurityConfig {
       // JWT 인증을 처리하기 위해 직접 구현한 필터를 의존성으로 주입받습니다.
       private final JwtAuthenticationFilter jwtAuthenticationFilter;
 
+      /** M-049 — 로그인 없이 부르는 POST (로그인 · 계정 연결 · 로그아웃) */
+      static final String[] PUBLIC_POST_PATHS = {
+              "/api/toss/login",
+              "/api/auth/google/mobile",
+              "/api/account/link/prepare",
+              "/api/account/link/confirm",
+              "/api/user/logout",
+      };
+
+      /** M-049 — 로그인 없이 부르는 GET (토스 둘러보기 화면 · 웹 로그인 확인) */
+      static final String[] PUBLIC_GET_PATHS = {
+              "/api/review/getReviewList",
+              "/api/review/getReviewCommentList/**",
+              "/api/weight/getWeightDataForDashboard",
+              "/api/notices",
+              "/api/notices/**",
+              "/api/config/feature-access",
+              "/api/ad/config/**",
+              "/api/ad/reward-ad-config",
+              "/api/self-banners/**",
+              "/api/user/me",
+      };
+
       @Bean
       protected SecurityFilterChain configure(HttpSecurity httpSecurity) throws Exception {
           httpSecurity
@@ -55,6 +79,13 @@ public class WebSecurityConfig {
                           .requestMatchers("/api/admin/**").hasRole("ADMIN")
                           // 정식 오픈 전까지 ADMIN 전용 (2026-04-22 긴급 제한, S3 Phase 3)
                           .requestMatchers("/api/account/link/issue-token", "/api/account/link/dismiss-banner").hasRole("ADMIN")
+                          // M-049: 비로그인 허용 목록 — 로그인 · 연결 흐름 · 토스 콜백 (위키 api-security.md §2)
+                          .requestMatchers(HttpMethod.POST, PUBLIC_POST_PATHS).permitAll()
+                          .requestMatchers("/api/toss/unlink-callback").permitAll()
+                          // M-049: 비로그인 허용 목록 — 토스 둘러보기 · 웹 로그인 확인 읽기
+                          .requestMatchers(HttpMethod.GET, PUBLIC_GET_PATHS).permitAll()
+                          // M-049: 그 밖 /api 는 로그인 필수 (토큰 없음 → 403 FailedAuthenticationEntryPoint)
+                          .requestMatchers("/api/**").authenticated()
                           .anyRequest().permitAll()
                   )
                   /**
