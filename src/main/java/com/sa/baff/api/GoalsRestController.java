@@ -44,8 +44,8 @@ public class GoalsRestController {
      * @param goalId
      */
     @PostMapping("/deleteGoal/{goalId}")
-    public void deleteGoal(@PathVariable Long goalId) {
-        goalsService.deleteGoal(goalId);
+    public void deleteGoal(@PathVariable Long goalId, @AuthenticationPrincipal String socialId) {
+        goalsService.deleteGoal(goalId, socialId);
     }
 
     /**

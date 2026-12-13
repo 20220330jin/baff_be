@@ -30,7 +30,7 @@ public interface GoalsService {
      * 목표 삭제 서비스
      * @param goalId
      */
-    void deleteGoal(Long goalId);
+    void deleteGoal(Long goalId, String socialId);
 
     /**
      * 리뷰 작성에 이용되는 목표 상세 정보
