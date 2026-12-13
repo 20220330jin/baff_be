@@ -5,7 +5,9 @@ import com.sa.baff.model.vo.WeightVO;
 import com.sa.baff.service.WeightService;
 import lombok.RequiredArgsConstructor;
 import com.sa.baff.model.dto.RewardDto;
+import com.sa.baff.service.DailyRewardLimitException;
 import com.sa.baff.service.RewardService;
+import org.springframework.dao.DataIntegrityViolationException;
 import com.sa.baff.util.DateTimeUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -48,7 +50,8 @@ public class WeightRestController {
             response.setRewardStatus("GRANTED");
             response.setEarnedGrams(reward.getEarnedGrams());
             response.setRewardMessage(reward.getMessage());
-        } catch (IllegalStateException alreadyReceived) {
+        } catch (DailyRewardLimitException | DataIntegrityViolationException alreadyReceived) {
+            // 하루 한도 · 동시 지급으로 유니크 제약에 걸림 — 둘 다 오늘 이미 받은 것
             response.setRewardStatus("ALREADY");
         } catch (RuntimeException e) {
             log.error("체중 기록 그램 지급 실패: weightId={}", weightId, e);

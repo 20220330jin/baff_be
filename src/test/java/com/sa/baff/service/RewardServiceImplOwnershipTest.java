@@ -149,6 +149,7 @@ class RewardServiceImplOwnershipTest {
     @DisplayName("자정 직후 보상을 위해 어제 본인 기록은 허용한다")
     void weightAdBonusAllowsYesterdayWeight() {
         Weight w = weightOf(USER_ID, 1);
+        when(w.getRegDateTime()).thenReturn(DateTimeUtils.now().minusDays(1));
         when(weightRepository.findById(WEIGHT_ID)).thenReturn(Optional.of(w));
         when(pieceRepository.findByUser(user)).thenReturn(Optional.of(new Piece(user)));
         when(userRewardDailyRepository.save(any(UserRewardDaily.class))).thenAnswer(inv -> inv.getArgument(0));
@@ -165,6 +166,18 @@ class RewardServiceImplOwnershipTest {
         when(weightRepository.findById(WEIGHT_ID)).thenReturn(Optional.of(w));
 
         assertThatThrownBy(() -> rewardService.grantWeightReward(SOCIAL_ID, WEIGHT_ID))
+                .isInstanceOf(IllegalStateException.class);
+        verify(pieceRepository, never()).findByUser(any());
+    }
+
+    @Test
+    @DisplayName("오늘 보충한 어제 기록으로는 광고 보너스를 주지 않는다 (M-050)")
+    void weightAdBonusRejectsBackfilledYesterdayWeight() {
+        Weight w = weightOf(USER_ID, 1);
+        when(w.getRegDateTime()).thenReturn(DateTimeUtils.now());
+        when(weightRepository.findById(WEIGHT_ID)).thenReturn(Optional.of(w));
+
+        assertThatThrownBy(() -> rewardService.grantWeightAdBonus(SOCIAL_ID, WEIGHT_ID))
                 .isInstanceOf(IllegalStateException.class);
         verify(pieceRepository, never()).findByUser(any());
     }

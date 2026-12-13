@@ -511,6 +511,12 @@ public class RewardServiceImpl implements RewardService {
         if (recordDay == null || recordDay.isBefore(earliest) || recordDay.isAfter(today)) {
             throw new IllegalStateException("최근 체중 기록에만 리워드를 받을 수 있어요.");
         }
+        // M-050: 어제 날짜 기록은 그날 쓴 것(자정 직후 결과 화면)만 — 오늘 보충한 어제 기록은 그램 없음
+        boolean backfilled = recordDay.isBefore(today)
+                && (weight.getRegDateTime() == null || !weight.getRegDateTime().toLocalDate().equals(recordDay));
+        if (backfilled) {
+            throw new IllegalStateException("보충한 기록에는 리워드를 받을 수 없어요.");
+        }
     }
 
     /** M-049 — 리뷰 보상은 본인의 지우지 않은 리뷰 번호로만 받는다 */
@@ -544,7 +550,7 @@ public class RewardServiceImpl implements RewardService {
     /** 일일 제한 체크 (초과 시 예외) */
     private void checkDailyLimit(Long userId, RewardType rewardType) {
         if (isDailyLimitReached(userId, rewardType)) {
-            throw new IllegalStateException("오늘은 이미 리워드를 받았어요.");
+            throw new DailyRewardLimitException("오늘은 이미 리워드를 받았어요.");
         }
     }
 

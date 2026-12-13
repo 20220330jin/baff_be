@@ -3,7 +3,9 @@ package com.sa.baff.api;
 import com.sa.baff.model.dto.RewardDto;
 import com.sa.baff.model.dto.WeightDto;
 import com.sa.baff.model.vo.WeightVO;
+import com.sa.baff.service.DailyRewardLimitException;
 import com.sa.baff.service.RewardService;
+import org.springframework.dao.DataIntegrityViolationException;
 import com.sa.baff.service.WeightService;
 import com.sa.baff.util.DateTimeUtils;
 import org.junit.jupiter.api.DisplayName;
@@ -59,7 +61,7 @@ class WeightRestControllerRecordTest {
     void alreadyReceived() {
         WeightVO.recordWeight p = param(0);
         when(weightService.recordWeight(p, SOCIAL_ID)).thenReturn(WEIGHT_ID);
-        when(rewardService.grantWeightReward(SOCIAL_ID, WEIGHT_ID)).thenThrow(new IllegalStateException("오늘은 이미"));
+        when(rewardService.grantWeightReward(SOCIAL_ID, WEIGHT_ID)).thenThrow(new DailyRewardLimitException("오늘은 이미"));
 
         WeightDto.recordWeightResponse res = controller.recordWeight(p, SOCIAL_ID);
 
@@ -105,5 +107,25 @@ class WeightRestControllerRecordTest {
         assertThat(res.getId()).isEqualTo(WEIGHT_ID);
         assertThat(res.getRewardStatus()).isNull();
         verify(rewardService, never()).grantWeightReward(any(), anyLong());
+    }
+
+    @Test
+    @DisplayName("동시 지급으로 하루 한도 유니크 제약에 걸리면 ALREADY")
+    void concurrentGrantIsAlready() {
+        WeightVO.recordWeight p = param(0);
+        when(weightService.recordWeight(p, SOCIAL_ID)).thenReturn(WEIGHT_ID);
+        when(rewardService.grantWeightReward(SOCIAL_ID, WEIGHT_ID)).thenThrow(new DataIntegrityViolationException("uk"));
+
+        assertThat(controller.recordWeight(p, SOCIAL_ID).getRewardStatus()).isEqualTo("ALREADY");
+    }
+
+    @Test
+    @DisplayName("하루 한도가 아닌 상태 오류는 ALREADY 로 숨기지 않고 FAILED")
+    void otherStateErrorIsFailed() {
+        WeightVO.recordWeight p = param(0);
+        when(weightService.recordWeight(p, SOCIAL_ID)).thenReturn(WEIGHT_ID);
+        when(rewardService.grantWeightReward(SOCIAL_ID, WEIGHT_ID)).thenThrow(new IllegalStateException("최근 기록만"));
+
+        assertThat(controller.recordWeight(p, SOCIAL_ID).getRewardStatus()).isEqualTo("FAILED");
     }
 }
