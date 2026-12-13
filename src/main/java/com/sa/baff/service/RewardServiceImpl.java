@@ -45,7 +45,7 @@ public class RewardServiceImpl implements RewardService {
     public RewardDto.rewardResponse grantWeightReward(String socialId, Long weightId) {
         UserB user = findUser(socialId);
         Long userId = user.getId();
-        requireOwnTodayWeight(userId, weightId);
+        requireOwnRecentWeight(userId, weightId, false);
 
         // S6-14: 첫 체중 리워드 호출 시점에 가입 축하 보너스 지급 (1회성, 내부 dedup + enabled 체크).
         // WEIGHT_LOG 일일제한/실패와 독립 — 이미 SUCCESS면 내부 skip.
@@ -114,7 +114,7 @@ public class RewardServiceImpl implements RewardService {
     public RewardDto.rewardResponse grantWeightAdBonus(String socialId, Long weightId) {
         UserB user = findUser(socialId);
         Long userId = user.getId();
-        requireOwnTodayWeight(userId, weightId);
+        requireOwnRecentWeight(userId, weightId, true);
 
         checkDailyLimit(userId, RewardType.WEIGHT_AD_BONUS);
 
@@ -496,16 +496,19 @@ public class RewardServiceImpl implements RewardService {
 
     // === private helpers ===
 
-    /** M-049 — 체중 보상은 본인의 오늘 체중 기록 번호로만 받는다 */
-    private void requireOwnTodayWeight(Long userId, Long weightId) {
+    /**
+     * M-049 · M-050 — 체중 보상은 본인의 최근 체중 기록 번호로만 받는다.
+     * 기록 보상은 오늘 기록만(어제 보충분은 그램 없음), 광고 보너스는 자정 직후 결과 화면 때문에 어제까지.
+     */
+    private void requireOwnRecentWeight(Long userId, Long weightId, boolean allowYesterday) {
         Weight weight = Optional.ofNullable(weightId).flatMap(weightRepository::findById)
                 .filter(w -> w.getDelYn() != null && w.getDelYn() == 'N')
                 .filter(w -> w.getUser() != null && userId.equals(w.getUser().getId()))
                 .orElseThrow(() -> new EntityNotFoundException("체중 기록을 찾을 수 없어요."));
-        // 자정 직전 기록 → 자정 직후 보상(결과 화면 광고 보너스)을 위해 어제 기록까지 허용
         LocalDate today = DateTimeUtils.now().toLocalDate();
+        LocalDate earliest = allowYesterday ? today.minusDays(1) : today;
         LocalDate recordDay = weight.getRecordDate() == null ? null : weight.getRecordDate().toLocalDate();
-        if (recordDay == null || recordDay.isBefore(today.minusDays(1)) || recordDay.isAfter(today)) {
+        if (recordDay == null || recordDay.isBefore(earliest) || recordDay.isAfter(today)) {
             throw new IllegalStateException("최근 체중 기록에만 리워드를 받을 수 있어요.");
         }
     }

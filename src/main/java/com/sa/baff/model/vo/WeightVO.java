@@ -12,9 +12,12 @@ import java.time.LocalDateTime;
 public class WeightVO {
 
     @Getter
+    @Setter
     public static class recordWeight {
         private Double weight;
         private LocalDateTime recordDate;
+        /** M-050 — true 면 저장과 함께 그램 지급(토스). 웹은 보내지 않아 기존 동작 그대로 */
+        private Boolean withReward;
     }
 
     @Getter

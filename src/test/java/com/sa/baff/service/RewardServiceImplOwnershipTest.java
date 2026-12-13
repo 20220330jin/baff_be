@@ -157,4 +157,15 @@ class RewardServiceImplOwnershipTest {
 
         verify(rewardHistoryRepository, atLeastOnce()).save(any(RewardHistory.class));
     }
+
+    @Test
+    @DisplayName("기록 보상(옛 경로)은 어제 기록이면 주지 않는다 — 어제 보충분은 그램 없음 (M-050)")
+    void weightRewardRejectsYesterdayWeight() {
+        Weight w = weightOf(USER_ID, 1);
+        when(weightRepository.findById(WEIGHT_ID)).thenReturn(Optional.of(w));
+
+        assertThatThrownBy(() -> rewardService.grantWeightReward(SOCIAL_ID, WEIGHT_ID))
+                .isInstanceOf(IllegalStateException.class);
+        verify(pieceRepository, never()).findByUser(any());
+    }
 }

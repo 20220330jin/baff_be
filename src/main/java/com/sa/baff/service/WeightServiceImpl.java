@@ -13,6 +13,7 @@ import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
+import com.sa.baff.util.DateTimeUtils;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Comparator;
@@ -35,6 +36,11 @@ public class WeightServiceImpl implements WeightService {
         UserB user = accountLinkedUserResolver.resolveActiveUserBySocialId(socialId).orElseThrow(() -> new IllegalArgumentException("User not found"));
         // 요청 날짜를 기준으로 당일의 시작 시간과 종료 시간을 계산
         LocalDate requestDate = recordWeightParam.getRecordDate().toLocalDate();
+        // M-050: 미래 날짜는 거부 (과거는 웹이 날짜를 골라 기록하므로 허용 · 토스는 화면에서 오늘 · 어제만)
+        LocalDate today = DateTimeUtils.now().toLocalDate();
+        if (requestDate.isAfter(today)) {
+            throw new IllegalArgumentException("미래 날짜의 체중은 기록할 수 없어요.");
+        }
         LocalDateTime startOfDay = requestDate.atStartOfDay();
         LocalDateTime endOfDay = requestDate.plusDays(1).atStartOfDay().minusNanos(1);
 
@@ -64,8 +70,10 @@ public class WeightServiceImpl implements WeightService {
                     .build();
             Weight saved = weightRepository.save(newWeight);
 
-            // 새 기록 시 이번주 미션 진행도 증가
-            missionService.incrementMissionProgress(user.getId(), MissionType.WEEKLY_WEIGHT_LOG);
+            // 오늘 새 기록일 때만 이번주 미션 진행도 증가 (어제 보충은 제외 — M-050)
+            if (requestDate.equals(today)) {
+                missionService.incrementMissionProgress(user.getId(), MissionType.WEEKLY_WEIGHT_LOG);
+            }
 
             return saved.getId();
         }

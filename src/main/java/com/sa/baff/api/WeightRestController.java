@@ -4,6 +4,10 @@ import com.sa.baff.model.dto.WeightDto;
 import com.sa.baff.model.vo.WeightVO;
 import com.sa.baff.service.WeightService;
 import lombok.RequiredArgsConstructor;
+import com.sa.baff.model.dto.RewardDto;
+import com.sa.baff.service.RewardService;
+import com.sa.baff.util.DateTimeUtils;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
@@ -12,16 +16,45 @@ import java.util.List;
 /**
  * 체중 관리 관련 API 모음
  */
+@Slf4j
 @RestController
 @RequestMapping("/api/weight")
 @RequiredArgsConstructor
 public class WeightRestController {
     private final WeightService weightService;
+    private final RewardService rewardService;
 
+    /**
+     * 체중 기록 + 그램 지급 (M-050)
+     * - 저장과 지급은 트랜잭션이 따로다: 지급이 실패해도 기록은 남고 rewardStatus 로 알린다
+     * - withReward=true(토스)일 때만 지급을 함께 처리한다 — 웹은 기존처럼 저장만
+     * - 오늘 날짜 기록만 지급한다 (어제 보충은 NONE)
+     */
     @PostMapping("/recordWeight")
     public WeightDto.recordWeightResponse recordWeight(@RequestBody WeightVO.recordWeight recordWeightParam, @AuthenticationPrincipal String socialId) {
         Long weightId = weightService.recordWeight(recordWeightParam, socialId);
-        return new WeightDto.recordWeightResponse(weightId);
+        WeightDto.recordWeightResponse response = new WeightDto.recordWeightResponse(weightId);
+
+        if (!Boolean.TRUE.equals(recordWeightParam.getWithReward())) {
+            return response;
+        }
+        boolean isToday = recordWeightParam.getRecordDate().toLocalDate().equals(DateTimeUtils.now().toLocalDate());
+        if (!isToday) {
+            response.setRewardStatus("NONE");
+            return response;
+        }
+        try {
+            RewardDto.rewardResponse reward = rewardService.grantWeightReward(socialId, weightId);
+            response.setRewardStatus("GRANTED");
+            response.setEarnedGrams(reward.getEarnedGrams());
+            response.setRewardMessage(reward.getMessage());
+        } catch (IllegalStateException alreadyReceived) {
+            response.setRewardStatus("ALREADY");
+        } catch (RuntimeException e) {
+            log.error("체중 기록 그램 지급 실패: weightId={}", weightId, e);
+            response.setRewardStatus("FAILED");
+        }
+        return response;
     }
 
     @GetMapping("/getWeightList")

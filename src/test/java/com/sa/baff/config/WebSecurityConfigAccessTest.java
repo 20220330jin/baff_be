@@ -7,6 +7,7 @@ import com.sa.baff.handler.OAuth2SuccessHandler;
 import com.sa.baff.provider.JwtProvider;
 import com.sa.baff.repository.NoticeRepository;
 import com.sa.baff.service.GoalsService;
+import com.sa.baff.service.RewardService;
 import com.sa.baff.service.WeightService;
 import jakarta.servlet.ServletException;
 import org.junit.jupiter.api.DisplayName;
@@ -38,6 +39,7 @@ class WebSecurityConfigAccessTest {
     @MockitoBean private NoticeRepository noticeRepository;
     @MockitoBean private GoalsService goalsService;
     @MockitoBean private WeightService weightService;
+    @MockitoBean private RewardService rewardService;
 
     private static final String TOKEN = "valid-token";
 
