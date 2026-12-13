@@ -72,6 +72,11 @@ public class UserBDto {
             this.userProfileUrl = userProfileUrl;
             this.regDateTime = regDateTime;
             this.provider = provider;
+        }
+
+        /** M-049 — 남의 프로필 응답에는 이메일을 싣지 않는다 */
+        public getUserInfo withoutEmail() {
+            return new getUserInfo(userId, nickname, null, userProfileUrl, regDateTime, provider);
 
         }
     }

@@ -32,9 +32,9 @@ public class UserRestController {
     private final UserService userService;
     private final R2Service r2Service;
 
+    /** Render 무료 플랜 잠들기 방지용 외부 핑(cron-job.org) — 비로그인 허용 (M-049 · S6-21) */
     @GetMapping("/cron")
     public void cron() {
-        
     }
 
     /**
@@ -59,17 +59,10 @@ public class UserRestController {
         return ResponseEntity.ok(userInfo);
     }
 
-    /**
-     * 어드민 대시보드 유저리스트 조회 api
-     */
-    @GetMapping("/getUserList")
-    public List<UserBDto.getUserList> getUserList() {
-        return userService.getUserList();
-    }
 
     @GetMapping("/getUserInfo/{userId}")
-    public UserBDto.getUserInfo getUserInfo(@PathVariable Long userId) {
-        return userService.getUserInfoForProfile(userId);
+    public UserBDto.getUserInfo getUserInfo(@PathVariable Long userId, @AuthenticationPrincipal String socialId) {
+        return userService.getUserInfoForProfile(userId, socialId);
     }
 
     /**

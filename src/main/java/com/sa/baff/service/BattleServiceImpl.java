@@ -235,6 +235,14 @@ public class BattleServiceImpl implements BattleService {
         BattleRoom battleRoom = battleRoomRepository.findByEntryCode(entryCode)
                 .orElseThrow(() -> new IllegalArgumentException("방을 찾을 수 없습니다."));
 
+        // M-049: 방장만 · 대기 방만 — 재호출로 내기 조각이 또 빠지지 않게
+        if (!battleRoom.getHost().getId().equals(user.getId())) {
+            throw new IllegalArgumentException("호스트만 대결을 시작할 수 있습니다.");
+        }
+        if (battleRoom.getStatus() != BattleStatus.WAITING) {
+            throw new IllegalStateException("대기 중인 방만 시작할 수 있습니다.");
+        }
+
         // 내기가 설정된 경우, 모든 참가자의 조각을 차감
         if (battleRoom.getBetAmount() != null && battleRoom.getBetAmount() > 0) {
             List<BattleParticipant> participants = battleParticipantRepository.findAllByRoomAndDelYn(battleRoom, 'N');

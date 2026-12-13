@@ -16,6 +16,7 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.Random;
 import java.util.stream.Collectors;
 
@@ -35,6 +36,8 @@ public class RewardServiceImpl implements RewardService {
     private final AdWatchEventRepository adWatchEventRepository;
     private final TossPromotionApiClient tossPromotionApiClient;
     private final FastingRecordRepository fastingRecordRepository;
+    private final WeightRepository weightRepository;
+    private final ReviewRepository reviewRepository;
 
     private final Random random = new Random();
 
@@ -42,6 +45,7 @@ public class RewardServiceImpl implements RewardService {
     public RewardDto.rewardResponse grantWeightReward(String socialId, Long weightId) {
         UserB user = findUser(socialId);
         Long userId = user.getId();
+        requireOwnTodayWeight(userId, weightId);
 
         // S6-14: 첫 체중 리워드 호출 시점에 가입 축하 보너스 지급 (1회성, 내부 dedup + enabled 체크).
         // WEIGHT_LOG 일일제한/실패와 독립 — 이미 SUCCESS면 내부 skip.
@@ -79,6 +83,7 @@ public class RewardServiceImpl implements RewardService {
     public RewardDto.rewardResponse grantReviewReward(String socialId, Long reviewId) {
         UserB user = findUser(socialId);
         Long userId = user.getId();
+        requireOwnReview(userId, reviewId);
 
         // 일일 제한 체크
         checkDailyLimit(userId, RewardType.REVIEW);
@@ -109,6 +114,7 @@ public class RewardServiceImpl implements RewardService {
     public RewardDto.rewardResponse grantWeightAdBonus(String socialId, Long weightId) {
         UserB user = findUser(socialId);
         Long userId = user.getId();
+        requireOwnTodayWeight(userId, weightId);
 
         checkDailyLimit(userId, RewardType.WEIGHT_AD_BONUS);
 
@@ -489,6 +495,27 @@ public class RewardServiceImpl implements RewardService {
     }
 
     // === private helpers ===
+
+    /** M-049 — 체중 보상은 본인의 오늘 체중 기록 번호로만 받는다 */
+    private void requireOwnTodayWeight(Long userId, Long weightId) {
+        Weight weight = Optional.ofNullable(weightId).flatMap(weightRepository::findById)
+                .filter(w -> w.getDelYn() != null && w.getDelYn() == 'N')
+                .filter(w -> w.getUser() != null && userId.equals(w.getUser().getId()))
+                .orElseThrow(() -> new EntityNotFoundException("체중 기록을 찾을 수 없어요."));
+        // 자정 직전 기록 → 자정 직후 보상(결과 화면 광고 보너스)을 위해 어제 기록까지 허용
+        LocalDate today = DateTimeUtils.now().toLocalDate();
+        LocalDate recordDay = weight.getRecordDate() == null ? null : weight.getRecordDate().toLocalDate();
+        if (recordDay == null || recordDay.isBefore(today.minusDays(1)) || recordDay.isAfter(today)) {
+            throw new IllegalStateException("최근 체중 기록에만 리워드를 받을 수 있어요.");
+        }
+    }
+
+    /** M-049 — 리뷰 보상은 본인의 지우지 않은 리뷰 번호로만 받는다 */
+    private void requireOwnReview(Long userId, Long reviewId) {
+        Optional.ofNullable(reviewId).flatMap(id -> reviewRepository.findByIdAndUserId(id, userId))
+                .filter(r -> r.getDelYn() != null && r.getDelYn() == 'N')
+                .orElseThrow(() -> new EntityNotFoundException("리뷰를 찾을 수 없어요."));
+    }
 
     private UserB findUser(String socialId) {
         return accountLinkedUserResolver.resolveActiveUserBySocialId(socialId)

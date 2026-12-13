@@ -119,7 +119,11 @@ public class GoalsServiceImpl implements GoalsService {
     }
 
     @Override
-    public void deleteGoal(Long goalId) {
+    public void deleteGoal(Long goalId, String socialId) {
+        UserB user = accountLinkedUserResolver.resolveActiveUserBySocialId(socialId)
+                .orElseThrow(() -> new EntityNotFoundException("User not found"));
+        goalsRepository.findByIdAndUser(goalId, user)
+                .orElseThrow(() -> new EntityNotFoundException("Goal not found or does not belong to user: " + goalId));
         goalsRepository.deleteGoals(goalId);
     }
 

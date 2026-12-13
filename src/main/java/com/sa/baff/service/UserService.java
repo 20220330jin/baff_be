@@ -31,7 +31,7 @@ public interface UserService {
      * @param userId
      * @return
      */
-    UserBDto.getUserInfo getUserInfoForProfile(Long userId);
+    UserBDto.getUserInfo getUserInfoForProfile(Long userId, String socialId);
 
     ResponseEntity<?> userLogout(HttpServletRequest request, HttpServletResponse response);
 
